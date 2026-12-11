@@ -123,6 +123,9 @@ nav button.on{color:var(--ac)}
  <label>Ciudad (para la temperatura)</label><input id="c_in" placeholder="Ej. Valencia">
  <label>Clave API de Google AI Studio (Gemini)</label><input id="k_in" type="password" placeholder="AIza...">
  <label style="display:flex;gap:12px;align-items:center;margin-top:18px;color:var(--tx);font-size:14px"><input type="checkbox" id="pr_in" style="width:22px;height:22px"> Lectura más precisa (más lenta)</label>
+ <label style="margin-top:22px">Copia de seguridad (para pasarla a la app Familia)</label>
+ <p class="sub" style="margin-bottom:8px">Lecturas, facturas, tarifa y ciudad. No incluye tu clave API.</p>
+ <div class="two"><button class="btn g" onclick="exportar(false)">Descargar</button><button class="btn g" onclick="exportar(true)">Copiar</button></div>
  <p class="sub" style="text-align:center;margin-top:16px">Versión <b id="ver"></b></p>
  <div class="two" style="margin-top:12px"><button class="btn g" onclick="cl('sKey')">Cerrar</button><button class="btn" onclick="saveSet()">Guardar</button></div>
 </div></div>
@@ -161,7 +164,7 @@ const nf=(n,d=1)=>n.toLocaleString('es-ES',{maximumFractionDigits:d});
 const now=new Date();
 const DEF={ini:'2026-10-03',fin:'2026-12-01',pvar:0.050428,fijo:0.268603,alq:0.019068,imp:0.00234,iva:21,factor:12.2};
 let R=st.get('gas_r',[]),P=Object.assign({},DEF,st.get('gas_p2',{})),KEY=st.get('gas_k',''),G=st.get('gas_geo',{}),H=st.get('gas_h',[]);
-const VER='1.14';
+const VER='1.15';
 let CANCEL=false,CTRL=null,EDIT_ID=null;
 const LITE={m:'gemini-flash-lite-latest',t:null},F38={m:'gemini-3.8-flash',t:'low'},FLAT={m:'gemini-flash-latest',t:'low'};
 let LAST={m:'',ms:0};
@@ -261,6 +264,19 @@ async function saveSet(){
   }catch(e){busy('');toast('Sin conexión para buscar la ciudad');return}
  }
  cl('sKey');toast('Ajustes guardados');renderTemp();
+}
+function copiaDatos(){
+ return JSON.stringify({app:'gastrack',formato:1,version:VER,exportado:new Date().toISOString(),lecturas:R,tarifa:P,facturas:H,estimaciones:st.get('gas_est',{}),ciudad:G},null,1);
+}
+async function exportar(copiar){
+ const txt=copiaDatos(),nombre='copia-gas-'+iso(new Date())+'.json';
+ try{
+  if(copiar){await navigator.clipboard.writeText(txt);toast('Copiado. Pégalo en la app Familia');return}
+  const f=new File([txt],nombre,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Copia del gas'});return}catch(e){if(e&&e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=nombre;document.body.appendChild(a);a.click();a.remove();
+  toast('Copia descargada ('+R.length+' lecturas, '+H.length+' facturas)');
+ }catch(e){toast('No se pudo. Prueba con el otro botón')}
 }
 async function getTemps(from,to){
  const key=G.lat+','+G.lon,C=st.get('gas_t',{}),cache=C.k===key?C.v:{};
